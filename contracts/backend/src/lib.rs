@@ -1,23 +1,83 @@
-#![no_std]
-use soroban_sdk::{contract, contractimpl, vec, Env, String, Vec};
+use soroban_sdk::{contract, contractimpl, Address, Env, String, Bytes};
+use stellar_access::ownable::{self as ownable, Ownable};
+use stellar_macros::{default_impl, only_owner};
+use stellar_tokens::non_fungible::{
+    burnable::NonFungibleBurnable, Base,/*ContractOverrides,*/ NonFungibleToken,
+};
+
+#[derive(Clone)]
+pub struct TurismMetadata {
+    pub lugar_id: String,
+    pub nombre_lugar: String,
+    pub fecha_visita: u64,
+    pub usuario_wallet: Address,
+    pub imagen_url: String,
+    pub descripcion: String,
+    pub raridad: String,
+    pub evento_especial: Option<String>,
+    pub firma_municipal: Bytes,
+}
 
 #[contract]
-pub struct Contract;
+pub struct NonFungibleTokenContract;
 
-// This is a sample contract. Replace this placeholder with your own contract logic.
-// A corresponding test example is available in `test.rs`.
-//
-// For comprehensive examples, visit <https://github.com/stellar/soroban-examples>.
-// The repository includes use cases for the Stellar ecosystem, such as data storage on
-// the blockchain, token swaps, liquidity pools, and more.
-//
-// Refer to the official documentation:
-// <https://developers.stellar.org/docs/build/smart-contracts/overview>.
 #[contractimpl]
-impl Contract {
-    pub fn hello(env: Env, to: String) -> Vec<String> {
-        vec![&env, String::from_str(&env, "Hello"), to]
+impl NonFungibleTokenContract {
+    pub fn __constructor(e: &Env, owner: Address) {
+        Base::set_metadata(
+            e,
+            String::from_str(e, "https://cuernavaca-nft-tour.com"),
+            String::from_str(e, "Pasaporte Turístico NFT"),
+            String::from_str(e, "CTNFT"),
+        );
+        ownable::set_owner(e, &owner);
+    }
+
+     #[only_owner]
+    pub fn mint(
+        e: &Env,
+        to: Address,
+        lugar_id: String,
+        nombre_lugar: String,
+        imagen_url: String,
+        descripcion: String,
+        raridad: String,
+        evento_especial: Option<String>,
+        firma_municipal: Bytes,
+    ) -> u32 {
+        let token_id = Base::sequential_mint(e, &to);
+        let metadata = TurismMetadata {
+            lugar_id,
+            nombre_lugar,
+            fecha_visita: e.ledger().timestamp(),
+            usuario_wallet: to.clone(),
+            imagen_url,
+            descripcion,
+            raridad,
+            evento_especial,
+            firma_municipal,
+        };
+        let key = Symbol::new(&format!("metadata_{}", token_id));
+        e.storage().set(&key, &metadata);
+        token_id
+    }
+
+    pub fn get_metadata(e: &Env, token_id: u32) -> TurismMetadata {
+        let key = Symbol::new(&format!("metadata_{}", token_id));
+        e.storage().get_unchecked(&key).unwrap()
     }
 }
 
-mod test;
+#[default_impl]
+#[contractimpl]
+impl NonFungibleToken for NonFungibleTokenContract {
+    type ContractType = Base;
+}
+
+#[default_impl]
+#[contractimpl]
+impl NonFungibleBurnable for NonFungibleTokenContract {}
+
+#[default_impl]
+#[contractimpl]
+impl Ownable for NonFungibleTokenContract {}
