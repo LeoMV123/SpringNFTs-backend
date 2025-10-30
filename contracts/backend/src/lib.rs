@@ -1,11 +1,12 @@
-use soroban_sdk::{contract, contractimpl, Address, Env, String, Bytes};
+use soroban_sdk::{Address, Bytes, Env, String, Symbol, contract, contractimpl, contracttype, storage::StorageMap};
 use stellar_access::ownable::{self as ownable, Ownable};
 use stellar_macros::{default_impl, only_owner};
 use stellar_tokens::non_fungible::{
     burnable::NonFungibleBurnable, Base,/*ContractOverrides,*/ NonFungibleToken,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
+#[contracttype]
 pub struct TurismMetadata {
     pub lugar_id: String,
     pub nombre_lugar: String,
@@ -57,14 +58,14 @@ impl NonFungibleTokenContract {
             evento_especial,
             firma_municipal,
         };
-        let key = Symbol::new(&format!("metadata_{}", token_id));
-        e.storage().set(&key, &metadata);
+        let key = Symbol::new(e, &format!("metadata_{}", token_id));
+        env.storage().persistent().set(&key, &metadata);
         token_id
     }
 
     pub fn get_metadata(e: &Env, token_id: u32) -> TurismMetadata {
         let key = Symbol::new(&format!("metadata_{}", token_id));
-        e.storage().get_unchecked(&key).unwrap()
+        e.storage().persistent.get(&key).unwrap()
     }
 }
 
